@@ -63,7 +63,8 @@ assert_equal(new_state().product, Compound("", 0, 0.0, 0.0, 0.0))
 
 def example_state() -> State:
     """
-    makes a filled-in State for N2 + 3H2 -> 2NH3, only used in unit tests
+    makes a filled-in State for N2 + 3H2 -> 2NH3, used for the Try an
+        example button and in unit tests
 
     returns (State): a State with 28 g N2, 4 g H2, 20 g of NH3 made,
         and a heat of reaction of -92 kJ
@@ -276,28 +277,30 @@ assert_equal(reactant_lines([]), [])
 
 def result_lines(reactants: list[Compound]) -> list[str]:
     """
-    makes one line of text for each reactant with its starting moles and
-        leftover grams, shown on the results page
+    makes one line of text for each reactant with its starting grams and
+        moles and its leftover grams, shown on the results page
 
     args: reactants(list[Compound]): all the reactants
 
-    returns (list[str]): lines like "N2: 1.0 mol at start, 9.33 g left over"
+    returns (list[str]): lines like
+        "N2: 28.0 g (1.0 mol) at start, 9.33 g left over"
     """
     lines = []
     for reactant in reactants:
         moles = round((reactant.mass / reactant.molar_mass), 2)
         left = round(reactant.remaining, 2)
-        lines.append(reactant.formula + ": " + str(moles) +
-                     " mol at start, " + str(left) + " g left over")
+        lines.append(reactant.formula + ": " + str(reactant.mass) + " g (" +
+                     str(moles) + " mol) at start, " + str(left) +
+                     " g left over")
     return lines
 
 
 assert_equal(result_lines([Compound("N2", 1, 28.0, 28.0, 9.333),
                            Compound("H2", 3, 2.0, 4.0, 0.0)]),
-             ["N2: 1.0 mol at start, 9.33 g left over",
-              "H2: 2.0 mol at start, 0.0 g left over"])
+             ["N2: 28.0 g (1.0 mol) at start, 9.33 g left over",
+              "H2: 4.0 g (2.0 mol) at start, 0.0 g left over"])
 assert_equal(result_lines([Compound("O2", 1, 32.0, 10.0, 3.14159)]),
-             ["O2: 0.31 mol at start, 3.14 g left over"])
+             ["O2: 10.0 g (0.31 mol) at start, 3.14 g left over"])
 assert_equal(result_lines([]), [])
 
 
@@ -354,6 +357,139 @@ assert_equal(solve(State("", [Compound("H2", 3, 2.0, 4.0, 0.0)],
              "Warning: percent yield is over 100%. Check your masses.")
 
 
+def reactants_form(state: State, formula: str, coefficient: str,
+                   molar_mass: str, mass: str) -> Page:
+    """
+    makes the reactants page with the boxes filled in with the given text,
+        so the user doesn't have to retype everything after an error
+
+    args: state(State): the site's state
+          formula(str): text to put in the formula box
+          coefficient(str): text to put in the coefficient box
+          molar_mass(str): text to put in the molar mass box
+          mass(str): text to put in the mass box
+
+    returns (Page): the reactants page
+    """
+    content = [
+        Header("Reactants"),
+        state.message, LineBreak(),
+        "Add each reactant one at a time. Fill in every box, then click " +
+        "Add reactant. Click Done once all of them are added.",
+        LineBreak(), LineBreak(),
+        "Formula (example: H2):", TextBox("formula", formula), LineBreak(),
+        "Coefficient from the balanced equation (example: 3):",
+        TextBox("coefficient", coefficient), LineBreak(),
+        "Molar mass in g/mol (add up the atomic masses):",
+        TextBox("molar_mass", molar_mass), LineBreak(),
+        "Starting mass in grams:", TextBox("mass", mass), LineBreak(),
+        LineBreak(),
+        Button("Add reactant", "add_reactant"), LineBreak(), LineBreak(),
+        "Reactants so far:",
+        BulletedList(reactant_lines(state.reactants))
+    ]
+    if len(state.reactants) > 0:
+        content.append(Button("Done", "done"))
+    return Page(state, content)
+
+
+assert_equal(reactants_form(example_state(), "O2", "1", "abc", "32"),
+             Page(example_state(), [
+                 Header("Reactants"),
+                 "", LineBreak(),
+                 "Add each reactant one at a time. Fill in every box, then " +
+                 "click Add reactant. Click Done once all of them are added.",
+                 LineBreak(), LineBreak(),
+                 "Formula (example: H2):", TextBox("formula", "O2"),
+                 LineBreak(),
+                 "Coefficient from the balanced equation (example: 3):",
+                 TextBox("coefficient", "1"), LineBreak(),
+                 "Molar mass in g/mol (add up the atomic masses):",
+                 TextBox("molar_mass", "abc"), LineBreak(),
+                 "Starting mass in grams:", TextBox("mass", "32"),
+                 LineBreak(), LineBreak(),
+                 Button("Add reactant", "add_reactant"), LineBreak(),
+                 LineBreak(),
+                 "Reactants so far:",
+                 BulletedList(["1 N2: 28.0 g", "3 H2: 4.0 g"]),
+                 Button("Done", "done")
+             ]))
+assert_equal(reactants_form(new_state(), "", "", "", "").content[-1],
+             BulletedList([]))
+assert_equal(reactants_form(State("", [], Compound("", 0, 0.0, 0.0, 0.0), "",
+                                  0.0, 0.0, 0.0, False, 0.0, 0.0,
+                                  "Mass must be a number above 0."),
+                            "", "", "", "").content[1],
+             "Mass must be a number above 0.")
+
+
+def product_form(state: State, formula: str, coefficient: str,
+                 molar_mass: str, mass: str, enthalpy: str) -> Page:
+    """
+    makes the product page with the boxes filled in with the given text,
+        so the user doesn't have to retype everything after an error
+
+    args: state(State): the site's state
+          formula(str): text to put in the formula box
+          coefficient(str): text to put in the coefficient box
+          molar_mass(str): text to put in the molar mass box
+          mass(str): text to put in the actual mass box
+          enthalpy(str): text to put in the heat of reaction box
+
+    returns (Page): the product page
+    """
+    return Page(state, [
+        Header("Product"),
+        state.message, LineBreak(),
+        "Enter the product and the heat of reaction. Fill in every box, " +
+        "then click Calculate.",
+        LineBreak(), LineBreak(),
+        "Formula (example: NH3):", TextBox("formula", formula), LineBreak(),
+        "Coefficient from the balanced equation (example: 2):",
+        TextBox("coefficient", coefficient), LineBreak(),
+        "Molar mass in g/mol:", TextBox("molar_mass", molar_mass),
+        LineBreak(),
+        "Actual mass made in grams (how much you actually collected):",
+        TextBox("mass", mass), LineBreak(),
+        "Heat of reaction, ΔH in kJ (negative if heat is released, " +
+        "example: -92):",
+        TextBox("enthalpy", enthalpy), LineBreak(), LineBreak(),
+        Button("Calculate", "calculate"),
+        Button("Back", "reactants_page")
+    ])
+
+
+assert_equal(product_form(example_state(), "NH3", "2", "17", "20", "abc"),
+             Page(example_state(), [
+                 Header("Product"),
+                 "", LineBreak(),
+                 "Enter the product and the heat of reaction. Fill in " +
+                 "every box, then click Calculate.",
+                 LineBreak(), LineBreak(),
+                 "Formula (example: NH3):", TextBox("formula", "NH3"),
+                 LineBreak(),
+                 "Coefficient from the balanced equation (example: 2):",
+                 TextBox("coefficient", "2"), LineBreak(),
+                 "Molar mass in g/mol:", TextBox("molar_mass", "17"),
+                 LineBreak(),
+                 "Actual mass made in grams (how much you actually " +
+                 "collected):",
+                 TextBox("mass", "20"), LineBreak(),
+                 "Heat of reaction, ΔH in kJ (negative if heat is " +
+                 "released, example: -92):",
+                 TextBox("enthalpy", "abc"), LineBreak(), LineBreak(),
+                 Button("Calculate", "calculate"),
+                 Button("Back", "reactants_page")
+             ]))
+assert_equal(product_form(new_state(), "", "", "", "", "").content[19],
+             TextBox("enthalpy", ""))
+assert_equal(product_form(State("", [], Compound("", 0, 0.0, 0.0, 0.0), "",
+                                0.0, 0.0, 0.0, False, 0.0, 0.0,
+                                "ΔH must be a number."),
+                          "", "", "", "", "").content[1],
+             "ΔH must be a number.")
+
+
 # routes
 @route
 def index(state: State) -> Page:
@@ -367,126 +503,81 @@ def index(state: State) -> Page:
     return Page(state, [
         Header("Stoichiometry Calculator"),
         "Finds the limiting reactant, yields, and heat of a reaction.",
-        LineBreak(),
+        LineBreak(), LineBreak(),
+        "How it works:",
+        BulletedList(["Type your balanced equation and click Start.",
+                      "Add each reactant with its formula, coefficient, " +
+                      "molar mass, and starting mass.",
+                      "Add the product with its actual mass and the heat " +
+                      "of reaction (ΔH).",
+                      "Click Calculate to see your results."]),
         "Balanced equation (example: N2 + 3H2 -> 2NH3):",
-        TextBox("equation", state.balanced_eq),
+        TextBox("equation", state.balanced_eq), LineBreak(),
+        Button("Start", "save_equation"), LineBreak(), LineBreak(),
+        "Don't have a problem to try? See the results for an example " +
+        "reaction:",
         LineBreak(),
-        Button("Start", "save_equation")
+        Button("Try an example", "try_example")
     ])
 
 
 assert_equal(index(new_state()), Page(new_state(), [
     Header("Stoichiometry Calculator"),
     "Finds the limiting reactant, yields, and heat of a reaction.",
-    LineBreak(),
+    LineBreak(), LineBreak(),
+    "How it works:",
+    BulletedList(["Type your balanced equation and click Start.",
+                  "Add each reactant with its formula, coefficient, " +
+                  "molar mass, and starting mass.",
+                  "Add the product with its actual mass and the heat of " +
+                  "reaction (ΔH).",
+                  "Click Calculate to see your results."]),
     "Balanced equation (example: N2 + 3H2 -> 2NH3):",
-    TextBox("equation", ""),
+    TextBox("equation", ""), LineBreak(),
+    Button("Start", "save_equation"), LineBreak(), LineBreak(),
+    "Don't have a problem to try? See the results for an example reaction:",
     LineBreak(),
-    Button("Start", "save_equation")
+    Button("Try an example", "try_example")
 ]))
-assert_equal(index(example_state()), Page(example_state(), [
-    Header("Stoichiometry Calculator"),
-    "Finds the limiting reactant, yields, and heat of a reaction.",
-    LineBreak(),
-    "Balanced equation (example: N2 + 3H2 -> 2NH3):",
-    TextBox("equation", "N2 + 3H2 -> 2NH3"),
-    LineBreak(),
-    Button("Start", "save_equation")
-]))
+assert_equal(index(example_state()).content[7],
+             TextBox("equation", "N2 + 3H2 -> 2NH3"))
 
 
 @route
 def reactants_page(state: State) -> Page:
     """
-    shows the page for adding reactants one at a time, with a Done button
-        once at least one reactant is added
+    shows the page for adding reactants one at a time, with empty boxes
 
     args: state(State): the site's state
 
     returns (Page): the reactants page
     """
-    content = [
-        Header("Reactants"),
-        state.message, LineBreak(),
-        "Formula:", TextBox("formula"), LineBreak(),
-        "Coefficient:", TextBox("coefficient"), LineBreak(),
-        "Molar mass (g/mol):", TextBox("molar_mass"), LineBreak(),
-        "Mass (g):", TextBox("mass"), LineBreak(),
-        Button("Add reactant", "add_reactant"), LineBreak(),
-        "Reactants so far:",
-        BulletedList(reactant_lines(state.reactants))
-    ]
-    if len(state.reactants) > 0:
-        content.append(Button("Done", "done"))
-    return Page(state, content)
+    return reactants_form(state, "", "", "", "")
 
 
-assert_equal(reactants_page(new_state()), Page(new_state(), [
-    Header("Reactants"),
-    "", LineBreak(),
-    "Formula:", TextBox("formula"), LineBreak(),
-    "Coefficient:", TextBox("coefficient"), LineBreak(),
-    "Molar mass (g/mol):", TextBox("molar_mass"), LineBreak(),
-    "Mass (g):", TextBox("mass"), LineBreak(),
-    Button("Add reactant", "add_reactant"), LineBreak(),
-    "Reactants so far:",
-    BulletedList([])
-]))
-assert_equal(reactants_page(example_state()), Page(example_state(), [
-    Header("Reactants"),
-    "", LineBreak(),
-    "Formula:", TextBox("formula"), LineBreak(),
-    "Coefficient:", TextBox("coefficient"), LineBreak(),
-    "Molar mass (g/mol):", TextBox("molar_mass"), LineBreak(),
-    "Mass (g):", TextBox("mass"), LineBreak(),
-    Button("Add reactant", "add_reactant"), LineBreak(),
-    "Reactants so far:",
-    BulletedList(["1 N2: 28.0 g", "3 H2: 4.0 g"]),
-    Button("Done", "done")
-]))
-assert_equal(reactants_page(State("", [], Compound("", 0, 0.0, 0.0, 0.0), "",
-                                  0.0, 0.0, 0.0, False, 0.0, 0.0,
-                                  "Mass must be a number above 0."))
-             .content[1], "Mass must be a number above 0.")
+assert_equal(reactants_page(new_state()),
+             reactants_form(new_state(), "", "", "", ""))
+assert_equal(reactants_page(example_state()).content[-1],
+             Button("Done", "done"))
+assert_equal(reactants_page(new_state()).content[7], TextBox("formula", ""))
 
 
 @route
 def product_page(state: State) -> Page:
     """
-    shows the page for entering the product and the heat of reaction
+    shows the page for entering the product and the heat of reaction,
+        with empty boxes
 
     args: state(State): the site's state
 
     returns (Page): the product page
     """
-    return Page(state, [
-        Header("Product"),
-        state.message, LineBreak(),
-        "Formula:", TextBox("formula"), LineBreak(),
-        "Coefficient:", TextBox("coefficient"), LineBreak(),
-        "Molar mass (g/mol):", TextBox("molar_mass"), LineBreak(),
-        "Actual mass made (g):", TextBox("mass"), LineBreak(),
-        "Heat of reaction, ΔH (kJ):", TextBox("enthalpy"), LineBreak(),
-        Button("Calculate", "calculate"),
-        Button("Back", "reactants_page")
-    ])
+    return product_form(state, "", "", "", "", "")
 
 
-assert_equal(product_page(example_state()), Page(example_state(), [
-    Header("Product"),
-    "", LineBreak(),
-    "Formula:", TextBox("formula"), LineBreak(),
-    "Coefficient:", TextBox("coefficient"), LineBreak(),
-    "Molar mass (g/mol):", TextBox("molar_mass"), LineBreak(),
-    "Actual mass made (g):", TextBox("mass"), LineBreak(),
-    "Heat of reaction, ΔH (kJ):", TextBox("enthalpy"), LineBreak(),
-    Button("Calculate", "calculate"),
-    Button("Back", "reactants_page")
-]))
-assert_equal(product_page(State("", [], Compound("", 0, 0.0, 0.0, 0.0), "",
-                                0.0, 0.0, 0.0, False, 0.0, 0.0,
-                                "ΔH must be a number.")).content[1],
-             "ΔH must be a number.")
+assert_equal(product_page(example_state()),
+             product_form(example_state(), "", "", "", "", ""))
+assert_equal(product_page(new_state()).content[0], Header("Product"))
 assert_equal(product_page(new_state()).state, new_state())
 
 
@@ -503,20 +594,20 @@ def results_page(state: State) -> Page:
     return Page(state, [
         Header("Results"),
         state.message, LineBreak(),
-        "Equation: " + state.balanced_eq, LineBreak(),
+        "Equation: " + state.balanced_eq, LineBreak(), LineBreak(),
         "Limiting reactant: " + state.lim_reagent, LineBreak(),
         "Theoretical yield of " + product.formula + ": " +
         str(round(state.yield_theory, 2)) + " g", LineBreak(),
         "Actual yield: " + str(product.mass) + " g", LineBreak(),
         "Percent yield: " + str(round(state.yield_percent, 2)) + "%",
-        LineBreak(),
+        LineBreak(), LineBreak(),
         "Reactants:",
         BulletedList(result_lines(state.reactants)),
         heat_type(state.endothermic), LineBreak(),
         "Heat per mole of " + product.formula + ": " +
         str(round(state.heat_per_mole, 2)) + " kJ/mol", LineBreak(),
         "Heat for these amounts: " + str(round(state.total_heat, 2)) +
-        " kJ", LineBreak(),
+        " kJ", LineBreak(), LineBreak(),
         Button("Enthalpy info", "enthalpy_page"),
         Button("Start over", "start_over")
     ])
@@ -526,17 +617,20 @@ assert_equal(results_page(solve(example_state())),
              Page(solve(example_state()), [
                  Header("Results"),
                  "", LineBreak(),
-                 "Equation: N2 + 3H2 -> 2NH3", LineBreak(),
+                 "Equation: N2 + 3H2 -> 2NH3", LineBreak(), LineBreak(),
                  "Limiting reactant: H2", LineBreak(),
                  "Theoretical yield of NH3: 22.67 g", LineBreak(),
                  "Actual yield: 20.0 g", LineBreak(),
-                 "Percent yield: 88.24%", LineBreak(),
+                 "Percent yield: 88.24%", LineBreak(), LineBreak(),
                  "Reactants:",
-                 BulletedList(["N2: 1.0 mol at start, 9.33 g left over",
-                               "H2: 2.0 mol at start, 0.0 g left over"]),
+                 BulletedList(["N2: 28.0 g (1.0 mol) at start, 9.33 g " +
+                               "left over",
+                               "H2: 4.0 g (2.0 mol) at start, 0.0 g " +
+                               "left over"]),
                  "Exothermic: the reaction releases heat.", LineBreak(),
                  "Heat per mole of NH3: -46.0 kJ/mol", LineBreak(),
                  "Heat for these amounts: -61.33 kJ", LineBreak(),
+                 LineBreak(),
                  Button("Enthalpy info", "enthalpy_page"),
                  Button("Start over", "start_over")
              ]))
@@ -548,7 +642,7 @@ assert_equal(results_page(solve(State("", [Compound("H2", 3, 2.0, 4.0, 0.0)],
 assert_equal(results_page(solve(State("", [Compound("H2", 3, 2.0, 4.0, 0.0)],
                                       Compound("NH3", 2, 17.0, 30.0, 0.0),
                                       "", 0.0, 0.0, 92.0, False, 0.0, 0.0, "")))
-             .content[15], "Endothermic: the reaction absorbs heat.")
+             .content[17], "Endothermic: the reaction absorbs heat.")
 
 
 @route
@@ -648,21 +742,23 @@ def add_reactant(state: State, formula: str, coefficient: str,
           molar_mass(str): the reactant's molar mass in g/mol
           mass(str): the reactant's starting mass in grams
 
-    returns (Page): the reactants page
+    returns (Page): the reactants page, with the boxes still filled in if
+        there was an error
     """
     state.message = check_compound(formula, coefficient, molar_mass, mass)
-    if state.message == "":
-        state.reactants.append(make_compound(formula, coefficient,
-                                             molar_mass, mass))
+    if state.message != "":
+        return reactants_form(state, formula, coefficient, molar_mass, mass)
+    state.reactants.append(make_compound(formula, coefficient, molar_mass,
+                                         mass))
     return reactants_page(state)
 
 
 assert_equal(len(add_reactant(example_state(), "O2", "1", "32", "32")
                  .state.reactants), 3)
-assert_equal(add_reactant(new_state(), "H2", "3", "2", "abc").state.message,
-             "Mass must be a number above 0.")
-assert_equal(add_reactant(example_state(), "", "1", "2", "4").state.reactants,
-             example_state().reactants)
+assert_equal(add_reactant(example_state(), "", "1", "2", "4").content[7],
+             TextBox("formula", ""))
+assert_equal(add_reactant(example_state(), "O2", "1", "32", "abc")
+             .content[16], TextBox("mass", "abc"))
 
 
 @route
@@ -698,24 +794,43 @@ def calculate(state: State, formula: str, coefficient: str, molar_mass: str,
           enthalpy(str): the heat of reaction in kJ
 
     returns (Page): the results page, or the product page with an error
-        message if an input is wrong
+        message and the boxes still filled in if an input is wrong
     """
     state.message = check_compound(formula, coefficient, molar_mass, mass)
     if state.message == "" and not is_signed_number(enthalpy):
         state.message = "ΔH must be a number."
     if state.message != "":
-        return product_page(state)
+        return product_form(state, formula, coefficient, molar_mass, mass,
+                            enthalpy)
     state.product = make_compound(formula, coefficient, molar_mass, mass)
     state.enthalpy = float(enthalpy)
     return results_page(solve(state))
 
 
 assert_equal(calculate(example_state(), "NH3", "2", "17", "20", "-92")
-             .content[5], "Limiting reactant: H2")
+             .content[6], "Limiting reactant: H2")
 assert_equal(calculate(example_state(), "NH3", "2", "17", "20", "92")
              .state.endothermic, True)
 assert_equal(calculate(example_state(), "NH3", "2", "17", "20", "abc")
-             .content[1], "ΔH must be a number.")
+             .content[19], TextBox("enthalpy", "abc"))
+
+
+@route
+def try_example(state: State) -> Page:
+    """
+    shows the results for the N2 + 3H2 -> 2NH3 example, for users who don't
+        have their own problem to try
+
+    args: state(State): the site's state
+
+    returns (Page): the results page for the example reaction
+    """
+    return results_page(solve(example_state()))
+
+
+assert_equal(try_example(new_state()), results_page(solve(example_state())))
+assert_equal(try_example(new_state()).content[6], "Limiting reactant: H2")
+assert_equal(try_example(new_state()).state.balanced_eq, "N2 + 3H2 -> 2NH3")
 
 
 @route
