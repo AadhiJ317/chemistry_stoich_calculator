@@ -12,7 +12,7 @@ set_site_information(
                 "reactant, yields, leftover masses, and heat of a reaction.",
     sources=["Chemistry 2e (OpenStax), Chapter 4"],
     planning=["design.pdf"],
-    links=["VIDEO_LINK"]
+    links=["cisc.mp4"]
 )
 hide_debug_information()
 set_website_framed(False)
